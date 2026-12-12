@@ -1,62 +1,48 @@
 package vn.edu.vhu.ltdd.a2stopwatch;
 
 import android.os.Bundle;
-import android.text.SpannableString;
-import android.text.SpannableStringBuilder;
-import android.text.Spanned;
-import android.text.style.ForegroundColorSpan;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
-import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import java.text.SimpleDateFormat;
-import java.util.Date;
+import java.util.ArrayList;
 import java.util.Locale;
 
 public class MainActivity extends AppCompatActivity {
-
     private static final String TAG = "A2_221A010953";
+    private static final String KEY_RUNNING = "running";
+    private static final String KEY_ACCUMULATED = "accumulated";
+    private static final String KEY_START = "start";
+    private static final String KEY_RECREATE = "recreate";
+    private static final String KEY_LAPS = "laps";
 
-    private TextView tvLog;
-    // Cố ý không lưu history vào Bundle: quan sát Activity mới sau khi xoay (Phần 5).
-    private final SpannableStringBuilder history = new SpannableStringBuilder();
-    private int step = 0;
+    private TextView tvTime, tvStatus, tvRecreate, tvLaps;
+    private Button btnStartPause, btnLap;
+    private boolean running;
+    private long accumulated;
+    private long startTime;
+    private int recreateCount;
+    private ArrayList<String> laps = new ArrayList<>();
 
-    /** Ghi một sự kiện ra Logcat và hiển thị lên màn hình. */
-    private void logEvent(String event) {
-        step++;
-        String time = new SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault())
-                .format(new Date());
-
-        int colorRes = R.color.log_default;
-        if (event.contains("onPause") || event.contains("onStop")) {
-            colorRes = R.color.log_paused;
-        } else if (event.contains("onDestroy")) {
-            colorRes = R.color.log_destroyed;
-        } else if (event.contains("onCreate") || event.contains("onStart") || event.contains("onResume")) {
-            colorRes = R.color.log_active;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable ticker = new Runnable() {
+        @Override
+        public void run() {
+            if (!running) return;
+            updateTimeText();
+            handler.postDelayed(this, 100);
         }
-
-        String line = step + ". [" + time + "] " + event;
-        Log.d(TAG, line);
-        SpannableString coloredLine = new SpannableString(line + "\n");
-        coloredLine.setSpan(new ForegroundColorSpan(ContextCompat.getColor(this, colorRes)),
-                0, coloredLine.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        history.append(coloredLine);
-
-        if (tvLog != null) {
-            tvLog.setText(history);
-        }
-    }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -69,81 +55,176 @@ public class MainActivity extends AppCompatActivity {
         int right = root.getPaddingRight();
         int bottom = root.getPaddingBottom();
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
-            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars()
                     | WindowInsetsCompat.Type.displayCutout());
-            v.setPadding(left + systemBars.left, top + systemBars.top,
-                    right + systemBars.right, bottom + systemBars.bottom);
+            v.setPadding(left + bars.left, top + bars.top,
+                    right + bars.right, bottom + bars.bottom);
             return insets;
         });
 
-        tvLog = findViewById(R.id.tvLog);
-        Button btnClear = findViewById(R.id.btnClear);
-        Button btnCrash = findViewById(R.id.btnCrash);
-        Button btnFinish = findViewById(R.id.btnFinish);
+        tvTime = findViewById(R.id.tvTime);
+        tvStatus = findViewById(R.id.tvStatus);
+        tvRecreate = findViewById(R.id.tvRecreate);
+        tvLaps = findViewById(R.id.tvLaps);
+        btnStartPause = findViewById(R.id.btnStartPause);
+        btnLap = findViewById(R.id.btnLap);
 
-        btnClear.setOnClickListener(v -> {
-            history.clear();
-            step = 0;
-            tvLog.setText("");
-            Log.i(TAG, "---- Đã xóa lịch sử ----");
+        if (savedInstanceState != null) {
+            running = savedInstanceState.getBoolean(KEY_RUNNING);
+            accumulated = savedInstanceState.getLong(KEY_ACCUMULATED);
+            startTime = savedInstanceState.getLong(KEY_START);
+            recreateCount = savedInstanceState.getInt(KEY_RECREATE) + 1;
+            ArrayList<String> restored = savedInstanceState.getStringArrayList(KEY_LAPS);
+            if (restored != null) laps = restored;
+            Log.d(TAG, "onCreate: KHOI PHUC, running=" + running
+                    + ", accumulated=" + accumulated + "ms, laps=" + laps.size());
+        } else {
+            Log.d(TAG, "onCreate: khoi tao moi (savedInstanceState = null)");
+        }
+
+        btnStartPause.setOnClickListener(v -> {
+            if (running) pauseStopwatch();
+            else startStopwatch();
         });
+        findViewById(R.id.btnReset).setOnClickListener(v -> resetStopwatch());
+        btnLap.setOnClickListener(v -> recordLap());
+        findViewById(R.id.btnFinish).setOnClickListener(v -> finish());
+        updateUi();
+    }
 
-        btnCrash.setOnClickListener(v -> {
-            try {
-                String ten = null;
-                Log.d(TAG, "Độ dài tên: " + ten.length());
-            } catch (NullPointerException e) {
-                Log.e(TAG, "Bắt được lỗi NullPointerException", e);
-                Toast.makeText(this, R.string.error_caught, Toast.LENGTH_SHORT).show();
-            }
-        });
+    private long elapsed() {
+        return running ? accumulated + SystemClock.elapsedRealtime() - startTime : accumulated;
+    }
 
-        // finish() để quan sát onDestroy (Android 12+: Back không hủy Activity gốc)
-        btnFinish.setOnClickListener(v -> finish());
+    private static String formatTime(long milliseconds) {
+        return String.format(Locale.getDefault(), "%02d:%02d.%d",
+                milliseconds / 60000, milliseconds % 60000 / 1000,
+                milliseconds % 1000 / 100);
+    }
 
-        String state = (savedInstanceState == null) ? "= null" : "!= null";
-        logEvent("onCreate (savedInstanceState " + state + ")");
+    private void startStopwatch() {
+        if (running) return;
+        running = true;
+        startTime = SystemClock.elapsedRealtime();
+        startTicking();
+        updateUi();
+        Log.i(TAG, "BAT DAU dem gio");
+    }
+
+    private void pauseStopwatch() {
+        if (!running) return;
+        accumulated = elapsed();
+        running = false;
+        stopTicking();
+        updateUi();
+        Log.i(TAG, "TAM DUNG tai " + accumulated + "ms");
+    }
+
+    private void resetStopwatch() {
+        running = false;
+        accumulated = 0L;
+        startTime = 0L;
+        laps.clear();
+        stopTicking();
+        updateUi();
+        Log.i(TAG, "DAT LAI ve 00:00.0, xoa cac vong");
+    }
+
+    private void recordLap() {
+        if (!running) return;
+        String lap = getString(R.string.lap_entry, laps.size() + 1, formatTime(elapsed()));
+        laps.add(lap);
+        updateLaps();
+        Log.i(TAG, lap);
+    }
+
+    private void startTicking() {
+        handler.removeCallbacks(ticker);
+        if (running) handler.post(ticker);
+    }
+
+    private void stopTicking() {
+        handler.removeCallbacks(ticker);
+    }
+
+    private void updateTimeText() {
+        tvTime.setText(formatTime(elapsed()));
+    }
+
+    private void updateLaps() {
+        if (laps.isEmpty()) {
+            tvLaps.setText(R.string.no_laps);
+            return;
+        }
+        StringBuilder text = new StringBuilder();
+        for (String lap : laps) text.append(lap).append('\n');
+        tvLaps.setText(text.toString().trim());
+    }
+
+    private void updateUi() {
+        updateTimeText();
+        btnStartPause.setText(running ? R.string.pause : R.string.start);
+        btnLap.setEnabled(running);
+        tvStatus.setText(running ? R.string.status_running : R.string.status_paused);
+        tvRecreate.setText(getString(R.string.recreate_count, recreateCount));
+        updateLaps();
     }
 
     @Override
     protected void onStart() {
         super.onStart();
-        logEvent("onStart");
+        Log.d(TAG, "onStart");
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        logEvent("onResume");
+        Log.d(TAG, "onResume - bat lai cap nhat giao dien");
+        startTicking();
+        updateUi();
     }
 
     @Override
     protected void onPause() {
+        stopTicking();
+        Log.d(TAG, "onPause - dung cap nhat, giu moc thoi gian");
         super.onPause();
-        logEvent("onPause");
     }
 
     @Override
     protected void onStop() {
         super.onStop();
-        logEvent("onStop");
+        Log.d(TAG, "onStop");
     }
 
     @Override
     protected void onRestart() {
         super.onRestart();
-        logEvent("onRestart");
+        Log.d(TAG, "onRestart");
     }
 
     @Override
     protected void onDestroy() {
-        logEvent("onDestroy");
+        stopTicking();
+        Log.d(TAG, "onDestroy");
         super.onDestroy();
     }
 
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
-        logEvent("onSaveInstanceState");
+        outState.putBoolean(KEY_RUNNING, running);
+        outState.putLong(KEY_ACCUMULATED, accumulated);
+        outState.putLong(KEY_START, startTime);
+        outState.putInt(KEY_RECREATE, recreateCount);
+        outState.putStringArrayList(KEY_LAPS, new ArrayList<>(laps));
+        Log.d(TAG, "onSaveInstanceState - luu " + elapsed() + "ms, laps=" + laps.size());
+    }
+
+    @Override
+    protected void onRestoreInstanceState(Bundle savedInstanceState) {
+        super.onRestoreInstanceState(savedInstanceState);
+        updateUi();
+        Log.d(TAG, "onRestoreInstanceState - sau onStart");
     }
 }
