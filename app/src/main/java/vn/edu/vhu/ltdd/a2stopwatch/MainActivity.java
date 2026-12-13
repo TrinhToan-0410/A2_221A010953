@@ -50,6 +50,8 @@ public class MainActivity extends AppCompatActivity {
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_main);
         View root = findViewById(R.id.main);
+        // Hai bố cục dùng kiểu view gốc khác nhau. Đồng hồ lưu trạng thái qua Bundle.
+        root.setSaveFromParentEnabled(false);
         int left = root.getPaddingLeft();
         int top = root.getPaddingTop();
         int right = root.getPaddingRight();

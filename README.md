@@ -26,7 +26,7 @@ Nộp repo **Public `A2_221A010953`** qua Google Classroom, kèm báo cáo Word/
 
 Nguồn báo cáo và kịch bản demo: [docs/BAO_CAO_A2.md](docs/BAO_CAO_A2.md). Báo cáo còn chờ kết quả chạy thật và ảnh trước khi xuất bản nộp.
 
-**Trạng thái:** đã viết mã và kiểm tra XML/ID bằng công cụ tĩnh; chưa build hoặc chạy trên thiết bị. Phiên lệnh bị chặn tải Gradle và quyền điều khiển Android Studio chưa được cấp. Repo GitHub A2 chưa được tạo.
+Android Studio build, cài và mở bản đã sửa trên Medium Phone API 37.1. Đồng hồ bắt đầu đếm ở bố cục ngang, ghi được một vòng rồi tiếp tục đếm khi xoay dọc. Sau khi tạm dừng và xoay lại ngang, đồng hồ giữ giá trị 00:12.3 và giữ vòng đã ghi. Đặt lại đưa đồng hồ về 00:00.0 và xóa vòng. Ảnh ngang được chụp bằng nút chụp màn hình của máy ảo, không có con trỏ Windows.
 
 ## Điểm cần đối chiếu với đề
 
