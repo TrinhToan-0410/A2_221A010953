@@ -90,3 +90,7 @@ Thuyết minh phải khớp thao tác và log thực tế; không đọc kết q
 
 - [Activity lifecycle](https://developer.android.com/guide/components/activities/activity-lifecycle).
 - [Android 12 root launcher Back behavior](https://developer.android.com/about/versions/12/behavior-changes-all#back-press).
+
+## Kết quả kiểm thử A2 trên máy ảo ngày 13/12/2026
+
+Android Studio build, cài và mở bản đã sửa trên Medium Phone API 37.1. Đồng hồ bắt đầu đếm ở bố cục ngang, ghi được một vòng rồi tiếp tục đếm khi xoay dọc. Sau khi tạm dừng và xoay lại ngang, đồng hồ giữ giá trị 00:12.3 và giữ vòng đã ghi. Đặt lại đưa đồng hồ về 00:00.0 và xóa vòng. Ảnh ngang được chụp bằng nút chụp màn hình của máy ảo, không có con trỏ Windows.
