@@ -94,3 +94,6 @@ Thuyết minh phải khớp thao tác và log thực tế; không đọc kết q
 ## Kết quả kiểm thử A2 trên máy ảo ngày 13/12/2026
 
 Android Studio build, cài và mở bản đã sửa trên Medium Phone API 37.1. Đồng hồ bắt đầu đếm ở bố cục ngang, ghi được một vòng rồi tiếp tục đếm khi xoay dọc. Sau khi tạm dừng và xoay lại ngang, đồng hồ giữ giá trị 00:12.3 và giữ vòng đã ghi. Đặt lại đưa đồng hồ về 00:00.0 và xóa vòng. Ảnh ngang được chụp bằng nút chụp màn hình của máy ảo, không có con trỏ Windows.
+
+## Lưu ý đối chiếu hành vi Back
+Kịch bản 5 trong tài liệu ghi Back làm thoát hẳn và mở lại về 0. Trên Android 12+, Back ở launcher Activity gốc có thể chỉ đưa task xuống nền, nên không được điền kết quả 0 nếu thực tế đồng hồ chạy tiếp. Ghi đúng phiên bản Android và log đã thấy; dùng thêm nút Thoát để kiểm tra riêng trường hợp `finish()`. Xem [tài liệu Android về root launcher Activity](https://developer.android.com/about/versions/12/behavior-changes-all#back-press).
